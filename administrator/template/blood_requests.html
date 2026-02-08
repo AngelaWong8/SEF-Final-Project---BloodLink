@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BloodLink - Blood Requests</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_style.css') }}">
+    <style>
+        .status-badges {
+            display: flex;
+            gap: 5px;
+            margin-top: 5px;
+        }
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .status-badge.pending { background-color: #ffc107; color: #000; }
+        .status-badge.approved { background-color: #28a745; color: white; }
+        .status-badge.fulfilled { background-color: #007bff; color: white; }
+        .status-badge:hover {
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+<header>
+    <div class="header-container">
+        <a href="{{ url_for('dashboard') }}" class="logo"><i class="fas fa-tint"></i> BloodLink</a>
+        <div class="header-right">
+            <span class="welcome-text"><i class="fas fa-user-shield"></i> Admin Panel</span>
+            <button class="btn btn-menu" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+        </div>
+    </div>
+</header>
+
+<div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <span>Menu</span>
+        <button class="close-btn" onclick="toggleSidebar()">&times;</button>
+    </div>
+    <nav class="sidebar-nav">
+        <a href="{{ url_for('dashboard') }}"><i class="fas fa-gauge"></i> Dashboard</a>
+        <a href="{{ url_for('blood_management') }}"><i class="fas fa-warehouse"></i> Blood Management</a>
+        <a href="{{ url_for('blood_requests') }}"><i class="fas fa-hand-holding-droplet"></i> Blood Requests</a>
+        <a href="{{ url_for('manage_users') }}"><i class="fas fa-users"></i> Manage Users</a>
+        <a href="{{ url_for('analytics') }}"><i class="fas fa-chart-line"></i> Analytics & Logs</a>
+        <hr>
+        <a href="{{ url_for('logout') }}" class="logout-link"><i class="fas fa-sign-out-alt"></i> Logout</a>
+    </nav>
+</div>
+<div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+<div id="main-content">
+    <section class="hero-compact" style="padding: 2rem;">
+        <div class="hero-compact-content">
+            <h1>Blood Requests</h1>
+            <p>Review incoming requests and update their statuses.</p>
+        </div>
+        <div class="hero-compact-icon">
+            <i class="fas fa-hand-holding-droplet" style="font-size: 3.5rem;"></i>
+        </div>
+    </section>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages">
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <div class="card">
+        <h2 style="margin-top:0;"><i class="fas fa-list"></i> Active Requests</h2>
+        <p class="subtext">Total: {{ requests|length }} request(s)</p>
+        
+        <div style="overflow-x:auto; margin-top: 1rem;">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Hospital/Requester</th>
+                        <th>Blood Type</th>
+                        <th>Quantity</th>
+                        <th>Status</th>
+                        <th>Requested At</th>
+                        <th>Update Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for req in requests %}
+                    <tr>
+                        <td><b>#{{ req.id }}</b></td>
+                        <td>{{ req.hospital_name or req.requester or 'Unknown' }}</td>
+                        <td><span class="badge" style="background-color: #dc3545; color: white;">{{ req.blood_type }}</span></td>
+                        <td>
+                            <strong>{{ req.quantity_ml }} ml</strong><br>
+                            <small class="subtext">({{ req.units_needed or (req.quantity_ml // 450) }} units)</small>
+                        </td>
+<td>
+    {% set status_lower = req.status|lower %}
+    {% if status_lower == 'approved' %}
+        <span class="badge green">Approved</span>
+    {% elif status_lower == 'fulfilled' %}
+        <span class="badge blue">Fulfilled</span>
+    {% else %}
+        <span class="badge yellow">Pending</span>
+    {% endif %}
+</td>
+<td class="subtext">{{ req.requested_at }}</td>
+<td>
+    <form method="POST" class="actions-row">
+        <input type="hidden" name="id" value="{{ req.id }}">
+        <select name="status" required style="max-width: 200px; margin-bottom: 5px;">
+            <option value="pending" {% if req.status|lower=='pending' %}selected{% endif %}>Pending</option>
+            <option value="approved" {% if req.status|lower=='approved' %}selected{% endif %}>Approved</option>
+            <option value="fulfilled" {% if req.status|lower=='fulfilled' %}selected{% endif %}>Fulfilled</option>
+        </select>
+        <button class="btn btn-primary" type="submit" style="width: 100%;">
+            <i class="fas fa-save"></i> Update Status
+        </button>
+    </form>
+    
+    <!-- Quick status buttons -->
+    <div class="status-badges">
+        <form method="POST" style="display: inline;">
+            <input type="hidden" name="id" value="{{ req.id }}">
+            <input type="hidden" name="status" value="pending">
+            <button type="submit" class="status-badge pending" title="Mark as Pending">
+                <i class="fas fa-clock"></i>
+            </button>
+        </form>
+        <form method="POST" style="display: inline;">
+            <input type="hidden" name="id" value="{{ req.id }}">
+            <input type="hidden" name="status" value="approved">
+            <button type="submit" class="status-badge approved" title="Approve">
+                <i class="fas fa-check"></i>
+            </button>
+        </form>
+        <form method="POST" style="display: inline;">
+            <input type="hidden" name="id" value="{{ req.id }}">
+            <input type="hidden" name="status" value="fulfilled">
+            <button type="submit" class="status-badge fulfilled" title="Mark as Fulfilled">
+                <i class="fas fa-check-double"></i>
+            </button>
+        </form>
+    </div>
+</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if not requests %}
+            <div class="empty-state">
+                <i class="fas fa-inbox" style="font-size: 3rem; color: #ccc; margin-bottom: 1rem;"></i>
+                <p class="subtext">No blood requests found.</p>
+                <p class="subtext">All requests are currently fulfilled or none have been submitted yet.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/admin_script.js') }}"></script>
+<script>
+    // Quick status update confirmation
+    document.addEventListener('DOMContentLoaded', function() {
+        const statusForms = document.querySelectorAll('form[method="POST"]');
+        statusForms.forEach(form => {
+            form.addEventListener('submit', function(e) {
+                const statusInput = this.querySelector('input[name="status"]');
+                if (statusInput) {
+                    const status = statusInput.value;
+                    const reqId = this.querySelector('input[name="id"]').value;
+                    
+                    if (!confirm(`Are you sure you want to change request #${reqId} status to "${status.toUpperCase()}"?`)) {
+                        e.preventDefault();
+                    }
+                }
+            });
+        });
+        
+        // Update quantity helper
+        const quantityInput = document.getElementById('quantity_ml');
+        if (quantityInput) {
+            quantityInput.addEventListener('input', function() {
+                const ml = parseInt(this.value) || 0;
+                const units = Math.round(ml / 450);
+                const helper = this.nextElementSibling;
+                if (helper && helper.classList.contains('subtext')) {
+                    helper.textContent = `${units} unit(s) = ${ml} ml`;
+                }
+            });
+        }
+    });
+</script>
+</body>
+</html>

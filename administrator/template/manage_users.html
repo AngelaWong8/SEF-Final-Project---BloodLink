@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BloodLink - Manage Users</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_style.css') }}">
+</head>
+<body>
+<header>
+    <div class="header-container">
+        <a href="{{ url_for('dashboard') }}" class="logo"><i class="fas fa-tint"></i> BloodLink</a>
+        <div class="header-right">
+            <span class="welcome-text"><i class="fas fa-user-shield"></i> Admin Panel</span>
+            <button class="btn btn-menu" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+        </div>
+    </div>
+</header>
+
+<div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <span>Menu</span>
+        <button class="close-btn" onclick="toggleSidebar()">&times;</button>
+    </div>
+    <nav class="sidebar-nav">
+        <a href="{{ url_for('dashboard') }}"><i class="fas fa-gauge"></i> Dashboard</a>
+        <a href="{{ url_for('blood_management') }}"><i class="fas fa-warehouse"></i> Blood Management</a>
+        <a href="{{ url_for('blood_requests') }}"><i class="fas fa-hand-holding-droplet"></i> Blood Requests</a>
+        <a href="{{ url_for('manage_users') }}"><i class="fas fa-users"></i> Manage Users</a>
+        <a href="{{ url_for('analytics') }}"><i class="fas fa-chart-line"></i> Analytics & Logs</a>
+        <hr>
+        <a href="{{ url_for('logout') }}" class="logout-link"><i class="fas fa-sign-out-alt"></i> Logout</a>
+    </nav>
+</div>
+<div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+<div id="main-content">
+    <section class="hero-compact" style="padding: 2rem;">
+        <div class="hero-compact-content">
+            <h1>Manage Users</h1>
+            <p>Create, update, suspend, and remove admins.</p>
+        </div>
+        <div class="hero-compact-icon">
+            <i class="fas fa-users" style="font-size: 3.5rem;"></i>
+        </div>
+    </section>
+
+    <div class="card">
+        <h2 style="margin-top:0;"><i class="fas fa-user-plus"></i> Add New User</h2>
+        <!-- FLASH MESSAGES -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        
+        <form method="POST" class="form-inline" style="margin-top: 1rem;">
+            <div class="col-6">
+                <div class="form-group">
+                    <label for="name"><i class="fas fa-id-card"></i> Full Name</label>
+                    <!-- Changed name from 'name' to 'full_name' to match backend -->
+                    <input id="name" name="full_name" placeholder="Full name" required>
+                </div>
+            </div>
+            <div class="col-6">
+                <div class="form-group">
+                    <label for="email"><i class="fas fa-envelope"></i> Email</label>
+                    <input type="email" id="email" name="email" placeholder="Email address" required>
+                </div>
+            </div>
+            <div class="col-6">
+                <div class="form-group">
+                    <label for="role"><i class="fas fa-briefcase"></i> Role</label>
+                    <select id="role" name="role" required>
+                        <option value="">Select Role</option>
+                        <option value="admin">Admin</option>
+                        <option value="staff">Staff</option>
+                        <option value="donor">Donor</option>
+                        <option value="organizer">Organizer</option>
+                    </select>
+                </div>
+            </div>
+            <div class="col-6">
+                <div class="form-group">
+                    <label for="status"><i class="fas fa-toggle-on"></i> Status</label>
+                    <select id="status" name="status">
+                        <option value="active" selected>Active</option>
+                        <option value="suspended">Suspended</option>
+                    </select>
+                </div>
+            </div>
+            <!-- Hidden password field - auto-generated -->
+            <input type="hidden" name="password" value="Temp123">
+            <input type="hidden" name="confirm_password" value="Temp123">
+            
+            <div class="col-12">
+                <button class="btn btn-primary" type="submit"><i class="fas fa-plus"></i> Add User</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2 style="margin-top:0;"><i class="fas fa-user-shield"></i> Users</h2>
+
+        {% if users and users|length > 0 %}
+        <div style="overflow-x:auto; margin-top: 1rem;">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users %}
+                    <tr>
+                        <td>{{ user.get('id') }}</td>
+                        <!-- Fixed: Check for different possible name fields -->
+                        <td>{{ user.get('full_name', user.get('name', 'No name')) }}</td>
+                        <td>{{ user.get('email', 'No email') }}</td>
+                        <td>{{ user.get('role', 'No role') }}</td>
+                        <td>
+                            {% set user_status = user.get('status', '').lower() %}
+                            {% if user_status == 'active' %}
+                                <span class="badge green">Active</span>
+                            {% else %}
+                                <span class="badge red">Suspended</span>
+                            {% endif %}
+                        </td>
+                        <td style="white-space:nowrap;">
+                            <div class="actions-row">
+                                <a class="btn btn-outline" href="{{ url_for('edit_user', user_id=user.get('id')) }}"><i class="fas fa-pen"></i> Edit</a>
+                                <a class="btn btn-warning" href="{{ url_for('toggle_user', user_id=user.get('id')) }}">
+                                    <i class="fas fa-ban"></i>
+                                    {% set current_status = user.get('status', 'active') %}
+                                    {% if current_status|lower == 'active' %}Suspend{% else %}Activate{% endif %}
+                                </a>
+                                <a class="btn btn-danger" href="{{ url_for('delete_user', user_id=user.get('id')) }}" onclick="return confirm('Delete this user?');">
+                                    <i class="fas fa-trash"></i> Delete
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <p class="subtext" style="margin-top: 1rem;">No users found.</p>
+        {% endif %}
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/admin_script.js') }}"></script>
+</body>
+</html>
